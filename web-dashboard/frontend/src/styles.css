@@ -1,43 +1,113 @@
 :root {
   color-scheme: dark;
-  --bg-deep: #020a15;
-  --bg-panel: #06182b;
-  --line: rgba(73, 147, 196, 0.26);
-  --cyan: #45d8ff;
-  --text: #d8eefb;
-  --muted: #6d8ea9;
+
+  /* 高通透清澈烟熏玻璃：去白框、强透明、背景粒子可清晰透出虚化 */
+  --bg-canvas: #080b12;
+
+  --glass-surface: linear-gradient(
+    152deg,
+    rgba(255, 255, 255, 0.055) 0%,
+    rgba(255, 255, 255, 0.018) 38%,
+    rgba(13, 18, 28, 0.24) 100%
+  );
+  --glass-surface-hover: linear-gradient(
+    152deg,
+    rgba(255, 255, 255, 0.075) 0%,
+    rgba(255, 255, 255, 0.024) 38%,
+    rgba(16, 22, 34, 0.3) 100%
+  );
+  --bg-surface: rgba(255, 255, 255, 0.025);
+  --bg-inset: rgba(8, 12, 20, 0.24);
+  --bg-hover: rgba(255, 255, 255, 0.055);
+  --bg-active: rgba(255, 255, 255, 0.1);
+
+  /* 清澈通透磨砂折射：粒子与光斑穿过玻璃产生真实景深虚化 */
+  --glass-blur: blur(11px) saturate(145%) brightness(1.05);
+  --glass-blur-sm: blur(8px) saturate(135%);
+
+  /* 自然柔和顶缘微折光，不再四周一圈硬白边 */
+  --glass-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.13),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.22),
+    0 16px 40px rgba(0, 0, 0, 0.34),
+    0 2px 8px rgba(0, 0, 0, 0.2);
+
+  --glass-shadow-sm:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 4px 14px rgba(0, 0, 0, 0.22);
+
+  /* 极轻左上角玻璃斜向反光（不刺眼、不框死边缘） */
+  --glass-sheen: radial-gradient(
+    ellipse 70% 44% at 14% 0%,
+    rgba(255, 255, 255, 0.075),
+    transparent 65%
+  );
+
+  --border-subtle: rgba(255, 255, 255, 0.075);
+  --border-default: rgba(255, 255, 255, 0.125);
+  --border-strong: rgba(255, 255, 255, 0.22);
+
+  --text-primary: #f1f3f7;
+  --text-secondary: #9da5b4;
+  --text-muted: #6c7486;
+
+  /* 克制低饱和主题色 */
+  --accent-temp: #f4b77f;
+  --accent-temp-rgb: 244, 183, 127;
+  --accent-humid: #95c5dc;
+  --accent-humid-rgb: 149, 197, 220;
+  --accent-ok: #72ae8f;
+  --accent-warn: #ceb383;
+  --accent-danger: #d17474;
+
+  --radius-lg: 18px;
+  --radius-md: 12px;
+  --radius-sm: 8px;
+  --radius-pill: 999px;
+
+  --font-sans: 'Inter', 'SF Pro Text', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei UI',
+    system-ui, -apple-system, sans-serif;
+  --font-display: 'SF Pro Display', 'Inter', 'DIN Alternate', 'Segoe UI', sans-serif;
+  --font-mono: 'SF Mono', 'JetBrains Mono', 'Cascadia Mono', 'Consolas', monospace;
+
   font-synthesis: none;
   text-rendering: optimizeLegibility;
 }
 
-* {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
 html {
   min-width: 320px;
   min-height: 100%;
-  background: var(--bg-deep);
+  background: var(--bg-canvas);
+  overflow-x: clip;
 }
 
 body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
-  font-family: 'Segoe UI', 'Microsoft YaHei UI', 'Microsoft YaHei', system-ui, -apple-system,
-    'Helvetica Neue', Arial, sans-serif;
-  color: var(--text);
+  font-family: var(--font-sans);
+  color: var(--text-primary);
+  /* 深邃清透午夜底景，配合动态粒子与景深光斑让玻璃层真正透亮 */
   background:
-    radial-gradient(ellipse 70% 46% at 50% -6%, rgba(21, 94, 145, 0.34), transparent 66%),
-    radial-gradient(ellipse 42% 38% at 96% 20%, rgba(17, 118, 154, 0.13), transparent 70%),
-    radial-gradient(ellipse 44% 42% at 2% 74%, rgba(18, 61, 112, 0.18), transparent 72%),
-    linear-gradient(180deg, #03101f 0%, #020a15 46%, #020812 100%);
+    radial-gradient(ellipse 68% 46% at 50% -10%, rgba(154, 178, 212, 0.16), transparent 64%),
+    radial-gradient(ellipse 46% 42% at 14% 24%, rgba(224, 174, 132, 0.1), transparent 66%),
+    radial-gradient(ellipse 48% 44% at 86% 36%, rgba(132, 180, 208, 0.11), transparent 66%),
+    radial-gradient(ellipse 56% 40% at 50% 104%, rgba(126, 146, 180, 0.09), transparent 66%),
+    linear-gradient(180deg, #0d121c 0%, #090d15 52%, #070a10 100%);
   background-attachment: fixed;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  overflow-x: clip;
 }
 
 #app {
+  position: relative;
   min-height: 100vh;
 }
 
@@ -55,82 +125,36 @@ button {
 button:focus-visible,
 a:focus-visible,
 input:focus-visible {
-  outline: 2px solid rgba(69, 216, 255, 0.8);
+  outline: 1.5px solid rgba(241, 243, 247, 0.55);
   outline-offset: 2px;
 }
 
 ::selection {
-  background: rgba(69, 216, 255, 0.28);
-  color: #f0fbff;
+  background: rgba(149, 197, 220, 0.28);
+  color: #ffffff;
 }
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(73, 137, 178, 0.55) rgba(3, 14, 27, 0.6);
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
 }
 
 *::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
 }
 
 *::-webkit-scrollbar-track {
-  background: rgba(3, 14, 27, 0.6);
+  background: transparent;
 }
 
 *::-webkit-scrollbar-thumb {
-  background: rgba(73, 137, 178, 0.45);
-  border: 2px solid rgba(3, 14, 27, 0.9);
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
 }
 
 *::-webkit-scrollbar-thumb:hover {
-  background: rgba(89, 177, 218, 0.62);
-}
-
-/* 页面环境光与网格。均不参与交互。 */
-.ambient {
-  position: fixed;
-  z-index: -1;
-  pointer-events: none;
-  border-radius: 50%;
-  filter: blur(18px);
-}
-
-.ambient-a {
-  top: -26vh;
-  right: -16vw;
-  width: 58vw;
-  height: 58vw;
-  background: radial-gradient(circle, rgba(32, 139, 190, 0.16), transparent 65%);
-}
-
-.ambient-b {
-  bottom: -32vh;
-  left: -24vw;
-  width: 66vw;
-  height: 66vw;
-  background: radial-gradient(circle, rgba(21, 76, 143, 0.17), transparent 64%);
-}
-
-.grid-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  opacity: 0.22;
-  background-image:
-    linear-gradient(rgba(69, 158, 211, 0.12) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(69, 158, 211, 0.1) 1px, transparent 1px);
-  background-size: 52px 52px;
-  -webkit-mask-image: radial-gradient(ellipse 86% 76% at 50% 24%, #000 0%, transparent 82%);
-  mask-image: radial-gradient(ellipse 86% 76% at 50% 24%, #000 0%, transparent 82%);
-}
-
-@media (max-width: 760px) {
-  .grid-overlay {
-    background-size: 38px 38px;
-    opacity: 0.16;
-  }
+  background: rgba(255, 255, 255, 0.26);
 }
 
 @media (prefers-reduced-motion: reduce) {
