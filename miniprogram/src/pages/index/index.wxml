@@ -1,27 +1,33 @@
 <view class="screen">
   <view class="hero">
-    <view>
-      <view class="device-name">{{deviceName || 'STM32 环境终端'}}</view>
-      <view class="small muted" wx:if="{{reportedTime}}">设备上报 {{reportedTime}}</view>
-    </view>
     <view class="pill {{statusTone}}"><view class="dot"></view>{{status}}</view>
+    <view class="device-name">{{deviceName || 'STM32 环境终端'}}</view>
+    <button class="refresh" aria-label="刷新数据" bindtap="onPullDownRefresh"><image src="/art/refresh.svg"/></button>
   </view>
-  <view wx:if="{{mock}}" class="notice">模拟数据</view>
+  <view wx:if="{{mock}}" class="notice">模拟数据 · 不会控制真实设备</view>
   <view wx:if="{{error}}" class="alert">{{error}}</view>
 
-  <view class="metrics">
-    <view class="panel metric {{item.tone}}" wx:for="{{metrics}}" wx:key="id">
-      <view class="metric-label">{{item.name}}</view>
-      <view class="reading">{{item.value}}<text class="unit">{{item.unit}}</text></view>
-      <view class="small {{item.stale ? 'caution' : 'muted'}}">
-        {{item.stale ? '采样已过期 · ' : ''}}{{item.time}}
+  <view class="panel panorama">
+    <view class="metrics">
+      <view class="metric {{item.alarm && !item.stale && canControl ? 'alarm' : ''}}" wx:for="{{metrics}}" wx:key="id">
+        <view class="metric-label"><image src="/art/{{index ? 'water' : 'temp'}}.svg"/>{{item.name}}<text wx:if="{{item.alarm && !item.stale && canControl}}">超限</text></view>
+        <view class="reading">{{item.value}}<text class="unit">{{item.unit}}</text></view>
+        <view class="small">参考范围 {{item.range}}</view>
+        <view class="small {{item.stale ? 'caution' : ''}}">{{item.stale ? '采样已过期 · ' : ''}}{{item.time}}</view>
       </view>
     </view>
+    <view class="landscape {{canControl ? '' : 'stale'}}">
+      <!-- Keep paths literal so unused-file filtering can see every time of day. -->
+      <image wx:if="{{scene === 'dawn'}}" mode="aspectFill" src="/art/dawn.jpg" binderror="sceneError"/>
+      <image wx:elif="{{scene === 'daylight'}}" mode="aspectFill" src="/art/daylight.jpg" binderror="sceneError"/>
+      <image wx:elif="{{scene === 'sunset'}}" mode="aspectFill" src="/art/sunset.jpg" binderror="sceneError"/>
+      <image wx:else mode="aspectFill" src="/art/night.jpg" binderror="sceneError"/>
+      <view class="mist"></view>
+    </view>
   </view>
-
-  <view class="panel section">
+  <view class="panel section history {{metricIndex ? 'humid' : 'temperature'}}">
     <view class="section-top trend-header">
-      <view class="section-title">历史趋势</view>
+      <view class="section-title"><image src="/art/trend.svg"/>历史趋势</view>
       <view class="metric-tabs">
         <view class="trend-option {{metricIndex === index ? 'selected' : ''}}" wx:for="{{metrics}}" wx:key="id"
           aria-role="button" hover-class="trend-option-pressed"
@@ -33,61 +39,65 @@
         aria-role="button" hover-class="trend-option-pressed"
         data-minutes="{{item}}" bindtap="selectRange">{{item}} 分钟</view>
     </view>
+    <view class="chart-meta">
+      <view wx:if="{{inspected}}" class="inspect-label">{{inspected}}</view>
+      <view wx:if="{{!inspected}}" class="metric-caption"><image src="/art/{{metricIndex ? 'water' : 'temp'}}.svg"/>{{metrics[metricIndex].name}} {{metrics[metricIndex].unit}}</view>
+      <view class="line-mode">
+        <text bindtap="selectLine" data-mode="smooth" class="{{smooth ? 'chosen' : ''}}">平滑</text>
+        <text bindtap="selectLine" data-mode="raw" class="{{smooth ? '' : 'chosen'}}">原始</text>
+      </view>
+    </view>
     <view class="chart-frame">
-      <canvas type="2d" id="trend" class="trend"></canvas>
-      <view class="chart-state muted" wx:if="{{historyLoading || historyError || !pointCount}}">
+      <canvas type="2d" id="trend" class="trend" bindtouchstart="inspectTrend" bindtouchmove="inspectTrend" bindtouchend="releaseTrend" bindtouchcancel="clearTrend"></canvas>
+      <view class="chart-state" wx:if="{{historyLoading || historyError || !pointCount}}">
         {{historyLoading ? '正在读取历史数据…' : historyError || '当前时段暂无采样'}}
       </view>
     </view>
-    <view wx:if="{{pointCount}}" class="small muted">{{metrics[metricIndex].unit}} · {{pointCount}} 个采样点</view>
+    <view class="trend-stats" wx:if="{{pointCount}}">
+      <view class="stat" wx:for="{{statNames}}" wx:key="*this">{{item}}<text>{{stats[index]}}</text></view>
+    </view>
+    <view class="chart-note" wx:if="{{pointCount}}">{{pointCount}} 个采样点 · {{smooth ? '加权平滑' : '原始曲线'}} · 滑动查看实测值</view>
   </view>
 
   <view class="panel section">
     <view class="section-top">
-      <view class="section-title">板载指示灯</view>
-      <view wx:if="{{!canControl}}" class="small muted">等待设备上报</view>
+      <view class="section-title"><image src="/art/bulb.svg"/>板载指示灯</view>
+      <view wx:if="{{!canControl}}" class="small">等待设备上报</view>
     </view>
     <view class="led-list">
       <button class="led-button {{item.tone}} {{item.value ? 'lit' : ''}}" wx:for="{{leds}}" wx:key="id"
         disabled="{{busy || !canControl || item.label === '未知'}}" data-id="{{item.id}}" bindtap="toggleLed">
-        <view class="led-dot"></view>
-        <view>{{item.name}}</view>
-        <view class="small muted">{{item.label}}</view>
+        <image src="/art/{{item.value ? 'lit' : 'bulb'}}-{{item.tone}}.svg"/>
+        <view>{{item.name}}<view class="small">{{item.label}}</view></view>
       </button>
     </view>
-  </view>
-
-  <view class="panel section">
-    <view class="section-top">
-      <view class="section-title">蜂鸣器</view>
-      <view class="pill muted">{{buzzerState}}</view>
+    <view class="section-title sound"><image src="/art/sound.svg"/>蜂鸣器
+      <text class="small {{buzzerState === '正在鸣响' ? 'alarm' : ''}}">{{buzzerState}}</text>
     </view>
-    <picker mode="selector" range="{{buzzerModes}}" value="{{buzzerMode == null ? 0 : buzzerMode}}"
-      disabled="{{busy || !canControl}}" bindchange="changeBuzzer">
-      <view class="picker">
-        <text>{{buzzerMode == null ? '选择工作模式' : buzzerModes[buzzerMode]}}</text>
-        <text class="muted">⌄</text>
-      </view>
-    </picker>
+    <view class="modes">
+      <button wx:for="{{buzzerModes}}" wx:key="*this" data-mode="{{index}}" class="{{buzzerMode === index ? 'selected' : ''}}"
+        disabled="{{busy || !canControl}}" bindtap="changeBuzzer">{{item}}</button>
+    </view>
   </view>
 
   <view class="panel section">
     <view class="section-top">
-      <view class="section-title">报警阈值</view>
+      <view class="section-title"><image src="/art/bell.svg"/>报警阈值</view>
       <button wx:if="{{editing}}" class="text-button" disabled="{{busy}}" bindtap="resetLimits">撤销修改</button>
     </view>
     <view class="limits">
-      <view wx:for="{{limits}}" wx:key="id">
-        <view class="small muted limit-label">{{item.name}}</view>
-        <view class="input-wrap">
-          <input type="digit" maxlength="6" value="{{draft[item.id]}}" placeholder="—"
+      <view class="limit-row headings"><view class="cell first"></view><view class="cell">下限</view><view class="cell">上限</view></view>
+      <view class="limit-row" wx:for="{{limitRows}}" wx:key="name" wx:for-item="row">
+        <view class="cell first limit-label"><image src="/art/{{row.icon}}.svg"/>{{row.name}}</view>
+        <view class="cell input-wrap" wx:for="{{row.fields}}" wx:key="id">
+          <input type="digit" maxlength="6" value="{{draft[item.id]}}" placeholder="—" aria-label="{{item.name}}"
             disabled="{{busy || !canControl}}" data-id="{{item.id}}" bindinput="editLimit" />
-          <text class="small muted">{{item.unit}}</text>
+          <text class="small">{{item.unit === '°C' ? '°C' : '%'}}</text>
         </view>
       </view>
     </view>
     <button class="save" disabled="{{busy || !canControl || !editing}}" bindtap="saveLimits">保存阈值</button>
   </view>
-
+  <view class="small footer" wx:if="{{reportedTime}}">设备上报 {{reportedTime}}</view>
   <view wx:if="{{feedback}}" class="feedback {{feedbackError ? 'feedback-error' : ''}}">{{feedback}}</view>
 </view>

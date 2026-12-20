@@ -1,10 +1,10 @@
 {
   "pages": ["pages/index/index"],
   "window": {
-    "navigationBarTitleText": "室内环境监测",
-    "navigationBarBackgroundColor": "#101d32",
-    "navigationBarTextStyle": "white",
-    "backgroundColor": "#101d32",
+    "navigationBarTitleText": "云岚 · 室内环境监控",
+    "navigationBarBackgroundColor": "#faf7f0",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#faf7f0",
     "backgroundTextStyle": "dark",
     "enablePullDownRefresh": true
   },
