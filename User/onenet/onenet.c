@@ -171,6 +171,8 @@ static bool report_settings(void)
 static bool report(void)
 {
     DHT11_Data_TypeDef d;
+    char samples[128] = {0};
+    int written;
     if (Read_DHT11(&d)) {
         last_temp = d.temp_int * 10u + d.temp_deci;
         last_humidity = d.humi_int * 10u + d.humi_deci;
@@ -178,15 +180,22 @@ static bool report(void)
         update_alarm();
         printf("DHT11: temperature=%u.%u C, humidity=%u.%u %%RH\r\n",
                last_temp / 10u, last_temp % 10u, last_humidity / 10u, last_humidity % 10u);
-        sprintf(json,"{\"id\":\"%lu\",\"params\":{\"CurrentTemperature\":{\"value\":%u.%u},"
-                     "\"CurrentHumidity\":{\"value\":%u.%u},\"temp_threshold\":{\"value\":%u.%u}}}",
-                ++post_id, last_temp/10u,last_temp%10u,last_humidity/10u,last_humidity%10u,
-                settings[TEMP_MAX]/10u,settings[TEMP_MAX]%10u);
+        written = snprintf(samples, sizeof(samples),
+            "\"CurrentTemperature\":{\"value\":%u.%u},\"CurrentHumidity\":{\"value\":%u.%u},",
+            last_temp/10u, last_temp%10u, last_humidity/10u, last_humidity%10u);
+        if (written < 0 || (size_t)written >= sizeof(samples)) return false;
     } else {
         printf("DHT11 read failed\r\n");
-        sprintf(json,"{\"id\":\"%lu\",\"params\":{\"temp_threshold\":{\"value\":%u.%u}}}",
-                ++post_id,settings[TEMP_MAX]/10u,settings[TEMP_MAX]%10u);
     }
+    /* A QoS 0 settings post can be lost. Repeat current LED states in the
+       normal five-second report, even if the sensor failed. Never replay a command. */
+    written = snprintf(json, sizeof(json),
+        "{\"id\":\"%lu\",\"params\":{%s\"temp_threshold\":{\"value\":%u.%u},"
+        "\"led_1\":{\"value\":%s},\"led_2\":{\"value\":%s},\"led_3\":{\"value\":%s}}}",
+        ++post_id, samples, settings[TEMP_MAX]/10u, settings[TEMP_MAX]%10u,
+        settings[LED_1] ? "true" : "false", settings[LED_2] ? "true" : "false",
+        settings[LED_3] ? "true" : "false");
+    if (written < 0 || (size_t)written >= sizeof(json)) return false;
     return publish(POST_TOPIC,json);
 }
 

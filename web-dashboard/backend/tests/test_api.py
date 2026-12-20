@@ -234,3 +234,26 @@ def test_stale_and_typed_parsing():
     assert parse_enum("2.5") is None
     assert parse_time_ms("1764590000000") == 1764590000000
     assert parse_time_ms("1764590000") == 1764590000000
+
+
+@pytest.mark.parametrize("arrives", [True, False])
+def test_led_ack_retries_reads_not_writes(client, monkeypatch, arrives):
+    engine = client.app.state.engine
+    writes = []
+    reads = []
+
+    async def send(params):
+        writes.append(params)
+        return {"code": 0, "receipt": {"received": True, "code": 200, "id": "26"}}
+
+    async def read_back():
+        reads.append(1)
+        return {"led_1": {"value": arrives and len(reads) >= 2}}
+
+    monkeypatch.setattr(engine, "set_properties", send)
+    monkeypatch.setattr(engine, "get_properties", read_back)
+    result = client.post("/api/control/led/led_1", json={"value": True}).json()
+    assert writes == [{"led_1": True}]
+    assert result["report"]["confirmed"] is arrives
+    assert len(reads) == (2 if arrives else 4)
+    assert result["stage"] == ("confirmed" if arrives else "awaiting_report")

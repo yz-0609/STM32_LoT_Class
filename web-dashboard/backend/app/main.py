@@ -233,16 +233,42 @@ async def _run_control(
         "timeout_seconds": settings.control_timeout,
         "error": None,
     }
-    try:
-        # 设备通常在回执后立刻上报设置，先查询一次，减少前端等待。
-        props = await engine.get_properties()
-        confirmed, actual = _control_actual(props, expected)
-        report["confirmed"] = confirmed
-        report["values"] = actual
-        report["checked_at"] = _now_ms()
-    except OneNetError as exc:
-        confirmed = False
-        report["error"] = exc.message
+    # A successful set_reply often precedes the property update. Retry reads
+    # only: replaying a write could override a later command from another client.
+    is_led = len(expected) == 1 and next(iter(expected)) in LED_IDENTIFIERS
+    delays = (0.0, 0.45, 0.85, 1.2) if is_led else (0.0,)
+    started = time.monotonic()
+    confirmed = False
+    deadline = started + 3.5
+    report["attempts"] = 0
+    for attempt, delay in enumerate(delays, 1):
+        if delay:
+            await asyncio.sleep(min(delay, max(0.0, deadline - time.monotonic())))
+        remaining = deadline - time.monotonic()
+        if is_led and remaining <= 0:
+            break
+        report["attempts"] = attempt
+        try:
+            props = await asyncio.wait_for(engine.get_properties(), remaining if is_led else None)
+            confirmed, actual = _control_actual(props, expected)
+            report.update(confirmed=confirmed, values=actual, error=None)
+        except asyncio.TimeoutError:
+            report["error"] = "属性查询超时"
+            break
+        except OneNetError as exc:
+            report["error"] = exc.message
+            break
+        finally:
+            report["checked_at"] = _now_ms()
+        if confirmed:
+            break
+    if is_led:
+        report["elapsed_ms"] = round((time.monotonic() - started) * 1000)
+        if not confirmed:
+            logger.warning(
+                "LED pending after device ACK: id=%s expected=%s observed=%s reads=%s elapsed_ms=%s",
+                receipt.get("id"), expected, report["values"], report["attempts"], report["elapsed_ms"],
+            )
 
     return {
         "ok": True,
